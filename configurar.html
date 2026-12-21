@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Mis gastos · Crear contraseña</title>
+<style>
+:root { --bg: #f6f4ef; --panel: #fff; --fg: #1f1e1c; --muted: #6b6862; --line: #e4e0d8; --ok: #2f7d4f; --bad: #b3412e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1c1b19; --panel: #262522; --fg: #f1efe9; --muted: #a8a49b; --line: #3a3834; --ok: #6cc28f; --bad: #e57f6a; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px 16px; }
+.box { max-width: 420px; margin: 0 auto; }
+h1 { font-family: Georgia, serif; font-weight: 400; font-size: 26px; margin: 0 0 8px; }
+p, li { color: var(--muted); font-size: 15px; line-height: 1.45; }
+form { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+input { width: 100%; font-size: 17px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--fg); }
+.btn { font-size: 17px; padding: 12px 14px; border: none; border-radius: 10px; background: var(--fg); color: var(--bg); font-weight: 600; cursor: pointer; width: 100%; }
+.btn:disabled { opacity: .6; }
+.err { color: var(--bad); font-size: 14px; min-height: 1.2em; margin: 0; }
+textarea { width: 100%; height: 120px; font-family: ui-monospace, Menlo, monospace; font-size: 11px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--fg); word-break: break-all; }
+.ok { color: var(--ok); font-weight: 600; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="box">
+  <div id="paso1">
+    <h1>Crea tu contraseña</h1>
+    <p>Con esta contraseña vas a abrir tu página de gastos. Elige una que recuerdes, de al menos 8 letras o números. <b>No se la digas a nadie, tampoco a Claude.</b></p>
+    <form id="f" autocomplete="on">
+      <input type="text" name="username" value="mis-gastos" autocomplete="username" hidden>
+      <input id="c1" type="password" autocomplete="new-password" placeholder="Contraseña" required minlength="8">
+      <input id="c2" type="password" autocomplete="new-password" placeholder="Repite la contraseña" required minlength="8">
+      <button class="btn" id="b" type="submit">Crear</button>
+      <p class="err" id="e"></p>
+    </form>
+  </div>
+  <div id="paso2" hidden>
+    <h1>Listo, falta un paso</h1>
+    <p>Copia el texto de abajo y pégalo en el chat con Claude. <span class="ok">Este texto no contiene tu contraseña</span>: es un candado que solo tu contraseña puede abrir.</p>
+    <textarea id="t" readonly></textarea>
+    <p></p>
+    <button class="btn" id="copiar" type="button">Copiar texto</button>
+    <p id="copiado" class="ok" hidden>Copiado. Ahora pégalo en el chat.</p>
+  </div>
+</div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const enc = new TextEncoder();
+  const toB64 = (buf) => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  const subtle = window.crypto && window.crypto.subtle;
+  if (!subtle) { $('e').textContent = 'Este navegador no puede crear la contraseña. Prueba con Safari o Chrome.'; $('b').disabled = true; }
+
+  $('f').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const a = $('c1').value, b = $('c2').value;
+    if (a.length < 8) { $('e').textContent = 'Usa al menos 8 letras o números.'; return; }
+    if (a !== b) { $('e').textContent = 'Las dos contraseñas no son iguales.'; return; }
+    $('e').textContent = ''; $('b').disabled = true; $('b').textContent = 'Creando…';
+    try {
+      const par = await subtle.generateKey({ name: 'RSA-OAEP', modulusLength: 3072, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['encrypt', 'decrypt']);
+      const publica = toB64(await subtle.exportKey('spki', par.publicKey));
+      const pkcs8 = await subtle.exportKey('pkcs8', par.privateKey);
+      const sal = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const iteraciones = 600000;
+      const base = await subtle.importKey('raw', enc.encode(a), 'PBKDF2', false, ['deriveKey']);
+      const aes = await subtle.deriveKey({ name: 'PBKDF2', salt: sal, iterations: iteraciones, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+      const privadaCifrada = toB64(await subtle.encrypt({ name: 'AES-GCM', iv }, aes, pkcs8));
+      const llave = { v: 1, publica, privadaCifrada, sal: toB64(sal), iv: toB64(iv), iteraciones };
+      $('t').value = 'LLAVE-MIS-GASTOS:' + btoa(JSON.stringify(llave));
+      $('c1').value = ''; $('c2').value = '';
+      $('paso1').hidden = true; $('paso2').hidden = false;
+    } catch (err) {
+      $('e').textContent = 'Algo falló: ' + err.message;
+      $('b').disabled = false; $('b').textContent = 'Crear';
+    }
+  });
+
+  $('copiar').addEventListener('click', async () => {
+    const t = $('t');
+    try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand('copy'); }
+    $('copiado').hidden = false;
+  });
+})();
+</script>
+</body>
+</html>

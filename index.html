@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mis gastos">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1b19" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="icon" href="icono-192.png">
+<title>Mis gastos</title>
+<style>
+:root {
+  --bg: #f6f4ef; --panel: #ffffff; --fg: #1f1e1c; --muted: #6b6862; --line: #e4e0d8;
+  --ok: #2f7d4f; --bad: #b3412e; --warn: #b7791f; --c1: #c96442; --c2: #2f7d4f; --grid: #ece8e0;
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1c1b19; --panel: #262522; --fg: #f1efe9; --muted: #a8a49b; --line: #3a3834;
+    --ok: #6cc28f; --bad: #e57f6a; --warn: #e2b35a; --c1: #e08a66; --c2: #6cc28f; --grid: #33312d; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+body { padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+.wrap { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 28px; margin: 4px 0 0; }
+h2 { font-size: 17px; margin: 0 0 2px; }
+.sub { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+.lead { color: var(--muted); font-size: 15px; line-height: 1.45; margin: 6px 0 0; }
+.lead b { color: var(--fg); font-weight: 600; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; min-width: 0; }
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 720px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.kpi-label { font-size: 13px; color: var(--muted); margin: 0; }
+.kpi-value { font-family: Georgia, "Times New Roman", serif; font-size: 24px; margin: 6px 0 0; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-note { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+.ok { color: var(--ok); } .bad { color: var(--bad); }
+.grid2 { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 720px) { .grid2 { grid-template-columns: 1fr 1fr; } }
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar-row { display: grid; grid-template-columns: minmax(80px, 34%) 1fr auto; gap: 8px; align-items: center; font-size: 13px; }
+.bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { height: 14px; background: var(--grid); border-radius: 4px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--c1); border-radius: 4px; }
+.bar-val { font-variant-numeric: tabular-nums; text-align: right; min-width: 72px; }
+.bar-pct { color: var(--muted); font-size: 11px; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { font-size: 11px; fill: var(--muted); font-family: inherit; }
+.tip { position: absolute; top: 0; pointer-events: none; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.12); border-radius: 8px; padding: 6px 8px; font-size: 12px; white-space: nowrap; }
+.tip .m { color: var(--muted); }
+.tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tfoot td { font-weight: 600; border-bottom: none; }
+.mov-place { font-weight: 500; }
+.mov-meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.flag { color: var(--warn); }
+.foot { color: var(--muted); font-size: 12px; text-align: center; line-height: 1.5; }
+.foot button { background: none; border: none; color: var(--muted); text-decoration: underline; font: inherit; padding: 4px; cursor: pointer; }
+.lock { max-width: 380px; margin: 12vh auto 0; text-align: center; }
+.lock h1 { margin-bottom: 6px; }
+.lock p { color: var(--muted); font-size: 14px; line-height: 1.45; }
+.lock form { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; text-align: left; }
+.lock input[type=password] { width: 100%; font-size: 17px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--fg); }
+.lock label { font-size: 14px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.btn { font-size: 17px; padding: 12px 14px; border: none; border-radius: 10px; background: var(--fg); color: var(--bg); font-weight: 600; cursor: pointer; }
+.btn:disabled { opacity: .6; }
+.err { color: var(--bad); font-size: 14px; min-height: 1.2em; margin: 0; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="pantalla-espera" class="lock"><h1>Mis gastos</h1><p>Cargando…</p></div>
+
+<div id="pantalla-sin-configurar" class="lock" hidden>
+  <h1>Mis gastos</h1>
+  <p>Esta página todavía no tiene contraseña. Ábrela desde <a href="configurar.html">configurar</a> para crear una.</p>
+</div>
+
+<div id="pantalla-clave" class="lock" hidden>
+  <h1>Mis gastos</h1>
+  <p>Escribe tu contraseña para ver tus números.</p>
+  <form id="form-clave" autocomplete="on">
+    <input type="text" name="username" value="mis-gastos" autocomplete="username" hidden>
+    <input id="clave" type="password" autocomplete="current-password" placeholder="Contraseña" required>
+    <label><input id="recordar" type="checkbox" checked> Recordar en este celular</label>
+    <button class="btn" id="btn-abrir" type="submit">Abrir</button>
+    <p class="err" id="err-clave"></p>
+  </form>
+</div>
+
+<div id="pantalla-datos" class="wrap" hidden>
+  <header>
+    <h1>Mis finanzas</h1>
+    <p class="lead" id="lead"></p>
+  </header>
+
+  <section class="kpis">
+    <div class="card"><p class="kpi-label">Lo que entró</p><p class="kpi-value ok" id="k-in">—</p><p class="kpi-note">Transferencias recibidas</p></div>
+    <div class="card"><p class="kpi-label">Lo que salió</p><p class="kpi-value" id="k-out">—</p><p class="kpi-note">Compras y transferencias enviadas</p></div>
+    <div class="card"><p class="kpi-label">Diferencia</p><p class="kpi-value" id="k-diff">—</p><p class="kpi-note">Lo que entró menos lo que salió</p></div>
+    <div class="card"><p class="kpi-label">Tu papá te debe</p><p class="kpi-value" id="k-papa">—</p><p class="kpi-note">Lo que pagaste por él, menos lo que te devolvió</p></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>¿En qué se fue la plata?</h2>
+      <p class="sub">Gastos por categoría</p>
+      <div class="bars" id="cat"></div>
+    </div>
+    <div class="card">
+      <h2>Lo que entró y lo que salió, sumado día a día</h2>
+      <p class="sub">Cada punto es el total desde el 1/12 hasta ese día</p>
+      <div class="chart" id="linea"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>La cuenta con tu papá</h2>
+    <p class="sub">Lo que pagaste por él con tu tarjeta, y lo que te transfirió</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Fecha</th><th>Qué fue</th><th class="num">Monto</th></tr></thead>
+        <tbody id="papa"></tbody>
+        <tfoot><tr><td></td><td>Te debe</td><td class="num" id="papa-total">—</td></tr></tfoot>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Todos los movimientos</h2>
+    <p class="sub">Del más nuevo al más antiguo. <span class="flag">●</span> = hay que revisar la categoría.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Fecha</th><th>Dónde</th><th class="num">Monto</th></tr></thead>
+        <tbody id="movs"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="foot"><span id="actualizado"></span><br>Los datos salen de tu planilla y se actualizan solos cada hora.<br><button id="btn-salir" type="button">Olvidar contraseña en este celular</button></p>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const show = (id) => { ['pantalla-espera', 'pantalla-sin-configurar', 'pantalla-clave', 'pantalla-datos'].forEach((p) => { $(p).hidden = p !== id; }); };
+  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const subtle = window.crypto && window.crypto.subtle;
+
+  // ---------- guardar la llave en el celular (IndexedDB) ----------
+  const DB = 'mis-gastos', STORE = 'llaves';
+  const idb = () => new Promise((res, rej) => {
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  const idbGet = async (k) => { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction(STORE).objectStore(STORE).get(k); t.onsuccess = () => res(t.result); t.onerror = () => rej(t.error); }); };
+  const idbSet = async (k, v) => { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); };
+  const idbDel = async (k) => { const db = await idb(); return new Promise((res) => { const t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).delete(k); t.oncomplete = () => res(); t.onerror = () => res(); }); };
+
+  const fetchJSON = async (url) => {
+    const r = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  };
+
+  async function privateKeyFromPassword(llave, password) {
+    const base = await subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+    const aes = await subtle.deriveKey({ name: 'PBKDF2', salt: b64(llave.sal), iterations: llave.iteraciones, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const pkcs8 = await subtle.decrypt({ name: 'AES-GCM', iv: b64(llave.iv) }, aes, b64(llave.privadaCifrada));
+    return subtle.importKey('pkcs8', pkcs8, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
+  }
+
+  async function openData(datos, priv) {
+    const raw = await subtle.decrypt({ name: 'RSA-OAEP' }, priv, b64(datos.llave));
+    const aes = await subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    const plain = await subtle.decrypt({ name: 'AES-GCM', iv: b64(datos.iv) }, aes, b64(datos.datos));
+    return JSON.parse(dec.decode(plain));
+  }
+
+  // ---------- formato ----------
+  const money = (v) => (v < 0 ? '-' : '') + '$' + Math.round(Math.abs(v)).toLocaleString('es-CL');
+  const day = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  // ---------- dibujar ----------
+  function render(info) {
+    const movs = info.movimientos || [];
+    const cuenta = (m) => m.Tipo === 'Gasto' && m.Medio !== 'Tarjeta de otra persona';
+    const ingresos = movs.filter((m) => m.Tipo === 'Ingreso').reduce((s, m) => s + m.Monto, 0);
+    const gastos = movs.filter(cuenta).reduce((s, m) => s + m.Monto, 0);
+    const diff = ingresos - gastos;
+
+    $('k-in').textContent = money(ingresos);
+    $('k-out').textContent = money(gastos);
+    $('k-diff').textContent = money(diff);
+    $('k-diff').className = 'kpi-value ' + (diff < 0 ? 'bad' : 'ok');
+
+    const lead = $('lead');
+    lead.replaceChildren();
+    const desde = movs.length ? day(movs.map((m) => m.Fecha).sort()[0]) : '';
+    lead.append('Desde el ' + desde + ' entraron ', el('b', null, money(ingresos)), ' a tu cuenta y salieron ', el('b', null, money(gastos)), diff < 0 ? ': gastaste ' : ': te quedaron ', el('b', null, money(Math.abs(diff))), diff < 0 ? ' más de lo que entró.' : ' a favor.');
+
+    // categorías
+    const porCat = new Map();
+    movs.filter(cuenta).forEach((m) => porCat.set(m.Categoria || 'Sin categoría', (porCat.get(m.Categoria || 'Sin categoría') || 0) + m.Monto));
+    const cats = [...porCat.entries()].sort((a, b) => b[1] - a[1]);
+    const max = cats.length ? cats[0][1] : 1;
+    const cat = $('cat');
+    cat.replaceChildren();
+    if (!cats.length) cat.append(el('p', 'sub', 'Todavía no hay gastos.'));
+    cats.forEach(([c, v]) => {
+      const row = el('div', 'bar-row');
+      const track = el('div', 'bar-track'); const fill = el('div', 'bar-fill'); fill.style.width = (v / max * 100) + '%'; track.append(fill);
+      const val = el('span', 'bar-val', money(v)); val.append(el('div', 'bar-pct', Math.round(v / (gastos || 1) * 100) + '%'));
+      row.append(el('span', 'bar-label', c), track, val);
+      cat.append(row);
+    });
+
+    drawLine(movs, cuenta);
+
+    // papá
+    const has = (m, s) => String(m.Donde || '').toLowerCase().includes(s);
+    const reglas = [
+      ['Copec', (m) => m.Tipo === 'Gasto' && has(m, 'copec') && m.Fecha === '2026-12-08'],
+      ['RT Huechuraba', (m) => m.Tipo === 'Gasto' && has(m, 'rt huechuraba')],
+      ['Farmacias Ahumada', (m) => m.Tipo === 'Gasto' && has(m, 'farmacias ahumada')],
+      ['Lo que te transfirió', (m) => m.Tipo === 'Ingreso' && has(m, 'carlos roberto pesce')],
+    ];
+    const papa = $('papa');
+    papa.replaceChildren();
+    let deuda = 0;
+    reglas.forEach(([nombre, test]) => movs.filter(test).forEach((m) => {
+      const v = m.Tipo === 'Ingreso' ? -m.Monto : m.Monto;
+      deuda += v;
+      const tr = el('tr');
+      const td = el('td', 'num', money(v)); if (v < 0) td.classList.add('ok');
+      tr.append(el('td', null, day(m.Fecha)), el('td', null, nombre), td);
+      papa.append(tr);
+    }));
+    $('papa-total').textContent = money(deuda);
+    $('k-papa').textContent = money(deuda);
+
+    // movimientos
+    const tb = $('movs');
+    tb.replaceChildren();
+    movs.slice().sort((a, b) => (b.Fecha + (b.Hora || '')).localeCompare(a.Fecha + (a.Hora || '')) || b.n - a.n).forEach((m) => {
+      const tr = el('tr');
+      const fecha = el('td', null, day(m.Fecha)); fecha.style.whiteSpace = 'nowrap';
+      if (m.Hora) fecha.append(el('div', 'mov-meta', m.Hora));
+      const donde = el('td');
+      donde.append(el('div', 'mov-place', m.Donde || m.Descripcion));
+      const meta = el('div', 'mov-meta', m.Categoria || '');
+      if (/revisar/i.test(m.Notas || '')) meta.append(el('span', 'flag', ' ●'));
+      donde.append(meta);
+      const monto = el('td', 'num', (m.Tipo === 'Ingreso' ? '+' : '−') + money(m.Monto));
+      if (m.Tipo === 'Ingreso') monto.classList.add('ok');
+      tr.append(fecha, donde, monto);
+      tb.append(tr);
+    });
+
+    $('actualizado').textContent = info.generado ? 'Datos al ' + new Date(info.generado).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  }
+
+  function drawLine(movs, cuenta) {
+    const box = $('linea');
+    box.replaceChildren();
+    if (!movs.length) { box.append(el('p', 'sub', 'Todavía no hay movimientos.')); return; }
+    const fechas = movs.map((m) => m.Fecha).sort();
+    const start = new Date(fechas[0].slice(0, 8) + '01T00:00:00Z');
+    const end = new Date(fechas[fechas.length - 1] + 'T00:00:00Z');
+    const data = [];
+    let inc = 0, out = 0;
+    for (let d = start; d <= end; d = new Date(d.getTime() + 86400000)) {
+      const k = d.toISOString().slice(0, 10);
+      movs.filter((m) => m.Fecha === k).forEach((m) => { if (m.Tipo === 'Ingreso') inc += m.Monto; else if (cuenta(m)) out += m.Monto; });
+      data.push({ k, inc, out });
+    }
+    const W = Math.max(280, box.clientWidth || 320), H = 220;
+    const m = { t: 10, r: 44, b: 24, l: 52 };
+    const ymax = Math.max(1, ...data.map((d) => Math.max(d.inc, d.out)));
+    const step = Math.pow(10, Math.floor(Math.log10(ymax / 4)));
+    const nice = [1, 2, 2.5, 5, 10].map((s) => s * step).find((s) => ymax / s <= 5);
+    const top = Math.ceil(ymax / nice) * nice;
+    const x = (i) => m.l + (data.length < 2 ? 0 : i / (data.length - 1)) * (W - m.l - m.r);
+    const y = (v) => H - m.b - v / top * (H - m.t - m.b);
+    const NS = 'http://www.w3.org/2000/svg';
+    const s = (tag, attrs) => { const e = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([a, v]) => e.setAttribute(a, v)); return e; };
+    const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Total acumulado de lo que entró y lo que salió por día' });
+    for (let v = 0; v <= top + 1e-9; v += nice) {
+      svg.append(s('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: 'var(--grid)' }));
+      const t = s('text', { x: m.l - 6, y: y(v), 'text-anchor': 'end', 'dominant-baseline': 'middle' });
+      t.textContent = v >= 1000 ? '$' + (v / 1000).toLocaleString('es-CL') + ' mil' : '$' + v;
+      svg.append(t);
+    }
+    const nT = Math.min(5, data.length);
+    for (let j = 0; j < nT; j++) {
+      const i = Math.round(j * (data.length - 1) / Math.max(1, nT - 1));
+      const t = s('text', { x: x(i), y: H - 6, 'text-anchor': j === 0 ? 'start' : j === nT - 1 ? 'end' : 'middle' });
+      t.textContent = day(data[i].k);
+      svg.append(t);
+    }
+    const series = [['out', 'Salió', 'var(--c1)'], ['inc', 'Entró', 'var(--c2)']];
+    const lastY = [];
+    series.forEach(([key, name, color]) => {
+      svg.append(s('path', { d: data.map((d, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(d[key]).toFixed(1)).join(''), fill: 'none', stroke: color, 'stroke-width': 2.2, 'stroke-linejoin': 'round' }));
+      lastY.push({ name, color, y: y(data[data.length - 1][key]) });
+    });
+    lastY.sort((a, b) => a.y - b.y);
+    if (lastY[1].y - lastY[0].y < 14) { const mid = (lastY[0].y + lastY[1].y) / 2; lastY[0].y = mid - 7; lastY[1].y = mid + 7; }
+    lastY.forEach((l) => { const t = s('text', { x: W - m.r + 6, y: l.y, 'dominant-baseline': 'middle', style: 'fill:' + l.color + ';font-weight:600' }); t.textContent = l.name; svg.append(t); });
+    const rule = s('line', { y1: m.t, y2: H - m.b, stroke: 'var(--muted)', 'stroke-dasharray': '3 3', visibility: 'hidden' });
+    const dots = series.map(([, , c]) => s('circle', { r: 4, fill: c, visibility: 'hidden' }));
+    svg.append(rule, ...dots);
+    const hit = s('rect', { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: 'transparent' });
+    svg.append(hit);
+    box.append(svg);
+    const tip = el('div', 'tip'); tip.hidden = true; box.append(tip);
+    const move = (ev) => {
+      const r = svg.getBoundingClientRect();
+      const px = (ev.clientX - r.left) * (W / r.width);
+      const i = Math.max(0, Math.min(data.length - 1, Math.round((px - m.l) / ((W - m.l - m.r) / Math.max(1, data.length - 1)))));
+      const d = data[i];
+      rule.setAttribute('x1', x(i)); rule.setAttribute('x2', x(i)); rule.setAttribute('visibility', 'visible');
+      series.forEach(([key], j) => { dots[j].setAttribute('cx', x(i)); dots[j].setAttribute('cy', y(d[key])); dots[j].setAttribute('visibility', 'visible'); });
+      tip.replaceChildren(el('div', 'm', 'Hasta el ' + day(d.k)), el('div', null, 'Entró: ' + money(d.inc)), el('div', null, 'Salió: ' + money(d.out)));
+      tip.hidden = false;
+      const cx = x(i) * (r.width / W);
+      const left = cx + 12 + tip.offsetWidth > r.width ? cx - 12 - tip.offsetWidth : cx + 12;
+      tip.style.left = Math.max(0, left) + 'px';
+    };
+    hit.addEventListener('pointermove', move);
+    hit.addEventListener('pointerdown', move);
+    hit.addEventListener('pointerleave', () => { tip.hidden = true; rule.setAttribute('visibility', 'hidden'); dots.forEach((d) => d.setAttribute('visibility', 'hidden')); });
+  }
+
+  // ---------- flujo ----------
+  let llave = null, datos = null, info = null;
+
+  async function cargarConLlave(priv) {
+    info = await openData(datos, priv);
+    show('pantalla-datos');
+    render(info);
+  }
+
+  async function inicio() {
+    if (!subtle) { $('pantalla-espera').querySelector('p').textContent = 'Este navegador no puede abrir la página. Prueba con Safari o Chrome.'; return; }
+    try { llave = await fetchJSON('llave.json'); } catch (e) { show('pantalla-sin-configurar'); return; }
+    try { datos = await fetchJSON('datos.json'); } catch (e) { $('pantalla-espera').querySelector('p').textContent = 'Todavía no hay datos. Vuelve a abrir la página en una hora.'; return; }
+    let guardada = null;
+    try { guardada = await idbGet('privada'); } catch (e) { /* sin IndexedDB */ }
+    if (guardada && guardada.publica === llave.publica) {
+      try { await cargarConLlave(guardada.key); return; } catch (e) { await idbDel('privada'); }
+    }
+    show('pantalla-clave');
+    setTimeout(() => $('clave').focus(), 50);
+  }
+
+  $('form-clave').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const btn = $('btn-abrir');
+    btn.disabled = true; btn.textContent = 'Abriendo…'; $('err-clave').textContent = '';
+    try {
+      const priv = await privateKeyFromPassword(llave, $('clave').value);
+      await cargarConLlave(priv);
+      if ($('recordar').checked) { try { await idbSet('privada', { key: priv, publica: llave.publica }); } catch (e) { /* no se pudo guardar */ } }
+      $('clave').value = '';
+    } catch (e) {
+      $('err-clave').textContent = 'Contraseña incorrecta.';
+    } finally {
+      btn.disabled = false; btn.textContent = 'Abrir';
+    }
+  });
+
+  $('btn-salir').addEventListener('click', async () => {
+    await idbDel('privada');
+    info = null;
+    $('movs').replaceChildren(); $('papa').replaceChildren();
+    show('pantalla-clave');
+  });
+
+  let rt;
+  window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (info) render(info); }, 150); });
+
+  inicio();
+})();
+</script>
+</body>
+</html>
